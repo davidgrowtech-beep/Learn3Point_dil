@@ -387,46 +387,75 @@ src="https://www.facebook.com/tr?id=3488498874658932&ev=PageView&noscript=1"
     </div>
 </div>
 
-<script>
-    // Countdown Timer and Event Tracking Logic
+    <script>
+    // Countdown Timer + Smart Event Tracking (filters fake/bot subscribers)
     let time = 30;
     let counter = document.getElementById("count");
+    const TELEGRAM_URL = "https://t.me/+WaVgE0BvqpJhNTE1";
 
-    // Telegram link
-    const TELEGRAM_URL = "https://t.me/+WaVgE0BvqpJhNTE1"; 
+    // --- Engagement signals ---
+    let pageLoadTime = Date.now();
+    let hasScrolled = false;
+    let hasMoved = false;
+    let moveDistance = 0;
+    let lastX = null, lastY = null;
 
-    // Handle button click with tracking
-    document.getElementById("telegramBtn").addEventListener("click", function(e){
-        e.preventDefault();
-        const telegramLink = this.href;
+    function trackMove(x, y) {
+        if (lastX !== null) { moveDistance += Math.abs(x - lastX) + Math.abs(y - lastY); }
+        lastX = x; lastY = y;
+        if (moveDistance > 15) hasMoved = true;
+    }
+    window.addEventListener('scroll', function(){ hasScrolled = true; }, { once: true });
+    document.addEventListener('mousemove', function(e){ trackMove(e.clientX, e.clientY); });
+    document.addEventListener('touchmove', function(e){
+        if (e.touches && e.touches[0]) trackMove(e.touches[0].clientX, e.touches[0].clientY);
+    });
+    document.addEventListener('touchstart', function(){ hasMoved = true; }, { once: true });
 
-        // Meta Pixel tracking: Subscribe event
-        if (typeof fbq !== 'undefined') {
-            fbq('track','Lead',{
-                content_name:'Telegram Community',
-                button_click:true
-            },{
-                eventID:'telegram_subscribe_'+Date.now()
+    function isLikelyRealUser(){
+        const timeOnPage = Date.now() - pageLoadTime;
+        if (timeOnPage < 3500) return false;         // too fast to be a genuine read
+        if (!hasScrolled && !hasMoved) return false;  // no interaction signal at all
+        return true;
+    }
+
+    function fireConversion(){
+        if (typeof fbq === 'undefined') {
+            console.warn("fbq is not defined. Tracking skipped.");
+            return;
+        }
+        if (isLikelyRealUser()) {
+            fbq('track', 'Lead', {
+                content_name: 'Telegram Community',
+                value: 0,
+                currency: 'INR'
+            }, {
+                eventID: 'telegram_subscribe_' + Date.now()
             });
         } else {
-            console.warn("fbq is not defined. Tracking skipped.");
+            // Keeps your real Lead data clean — bots/instant clicks go here instead
+            fbq('trackCustom', 'LowQualityClick');
         }
+    }
 
-        // Delay redirect slightly for tracking to fire
-        setTimeout(()=>{
-            window.location.href = telegramLink;
-        }, 1000);
-    });
+    // --- Manual click ---
+    const telegramBtn = document.getElementById("telegramBtn");
+    if (telegramBtn) {
+        telegramBtn.addEventListener("click", function(e){
+            e.preventDefault();
+            const telegramLink = this.href;
+            fireConversion();
+            setTimeout(()=>{ window.location.href = telegramLink; }, 300);
+        });
+    }
 
-    // Automatic countdown and redirect
+    // --- Automatic countdown and redirect ---
     const countdown = setInterval(()=>{
         time--;
-        if (counter) {
-            counter.innerText = time;
-        }
-
+        if (counter) counter.innerText = time;
         if (time <= 0) {
             clearInterval(countdown);
+            fireConversion();
             window.location.href = TELEGRAM_URL;
         }
     }, 1000);
