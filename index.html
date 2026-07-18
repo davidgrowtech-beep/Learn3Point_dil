@@ -451,10 +451,9 @@ src="https://www.facebook.com/tr?id=3488498874658932&ev=PageView&noscript=1"
         time--;
         if (counter) counter.innerText = time;
         if (time <= 0) {
-            clearInterval(countdown);
-            fireConversion();
-            window.location.href = TELEGRAM_URL;
-        }
+    clearInterval(countdown);
+    trackAndRedirect({ preventDefault(){}, currentTarget: { href: TELEGRAM_URL } });
+}
     }, 1000);
 </script>
 
